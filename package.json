@@ -1,0 +1,9 @@
+{
+  "name": "nayi-disha-server",
+  "version": "1.0.0",
+  "description": "Multiplayer, friends, chat and admin backend for Nayi Disha",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test.js" },
+  "engines": { "node": ">=18" },
+  "dependencies": { "ws": "^8.18.0" }
+}

@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nayi Disha Admin</title>
+<style>
+:root{--bg:#10171b;--card:#18232a;--ink:#eaf1f0;--mut:#8da3a6;--acc:#ffae36;--bad:#f1786a;--ok:#7bd88f;--line:#26343b}
+@media(prefers-color-scheme:light){:root{--bg:#f3f1ea;--card:#fff;--ink:#14262b;--mut:#5d7276;--line:#dcd8cc}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}h1{font-size:18px;margin:0;flex:1}
+nav button,.btn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
+nav button.on,.btn.pri{background:var(--acc);color:#1b2a2e;border-color:var(--acc);font-weight:600}.btn.bad{color:var(--bad)}
+main{padding:16px;max-width:1100px;margin:auto}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.card b{display:block;font-size:24px}.card span{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mut);font-weight:500;font-size:13px}
+.tbl{overflow-x:auto}input{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit}
+.on-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mut);margin-right:6px}.on-dot.y{background:var(--ok)}.tag{color:var(--bad)}
+#login{max-width:320px;margin:15vh auto;text-align:center}#login input{width:100%;margin:10px 0}
+</style></head><body>
+<div id="login" hidden><h1>Nayi Disha Admin</h1><input id="pw" type="password" placeholder="Admin password" autocomplete="current-password"><button class="btn pri" id="go" style="width:100%">Sign in</button><p id="lerr" class="tag"></p></div>
+<div id="app" hidden><header><h1>Nayi Disha Admin</h1><nav id="nav"></nav><button class="btn" id="out">Sign out</button></header><main id="main"></main></div>
+<script>
+const $=s=>document.querySelector(s),H={'content-type':'application/json','x-admin':'1'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function api(p,b){const r=await fetch('/admin/api/'+p,{method:b?'POST':'GET',headers:H,body:b?JSON.stringify(b):undefined,credentials:'same-origin'});if(r.status===401){showLogin();throw 0}return r.json()}
+const tabs={Status,Players,Rooms,Reports};let tab='Status',timer;
+function showLogin(){$('#app').hidden=true;$('#login').hidden=false}
+$('#go').onclick=async()=>{const r=await fetch('/admin/api/login',{method:'POST',headers:H,body:JSON.stringify({password:$('#pw').value})});const d=await r.json();if(r.ok){$('#login').hidden=true;start()}else $('#lerr').textContent=d.error||'Failed'};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#go').click()};
+$('#out').onclick=async()=>{await api('logout',{});showLogin()};
+function start(){$('#app').hidden=false;$('#nav').innerHTML=Object.keys(tabs).map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join(' ');$('#nav').onclick=e=>{if(e.target.dataset.t){tab=e.target.dataset.t;start()}};load();clearInterval(timer);timer=setInterval(()=>{if(!document.activeElement||document.activeElement.tagName!=='INPUT')load()},5000)}
+const load=()=>tabs[tab]().catch(()=>{});
+const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?s+'s ago':s<3600?Math.round(s/60)+'m ago':s<86400?Math.round(s/3600)+'h ago':Math.round(s/86400)+'d ago'};
+async function Status(){const s=await api('status');$('#main').innerHTML='<div class="grid">'+[['Online now',s.online],['Total players',s.players],['Active rooms',s.rooms],['Open reports',s.openReports],['Banned',s.banned],['Uptime',Math.round(s.uptime/60)+' min'],['Memory',s.memoryMB+' MB'],['Node',s.node]].map(([a,b])=>`<div class="card"><b>${esc(b)}</b><span>${a}</span></div>`).join('')+'</div>'}
+async function Players(){const q=window._q||'';const l=await api('players?q='+encodeURIComponent(q));$('#main').innerHTML=`<p><input id="q" placeholder="Search name or ID" value="${esc(q)}"> <button class="btn" id="sq">Search</button></p><div class="tbl"><table><tr><th>Player</th><th>ID</th><th>Status</th><th>Friends</th><th>Last seen</th><th></th></tr>${l.map(p=>`<tr><td>${esc(p.name)} ${p.banned?'<span class="tag">BANNED</span>':''}</td><td>${p.id}</td><td><span class="on-dot ${p.online?'y':''}"></span>${p.online?(p.room?'room '+p.room:'online'):'offline'}</td><td>${p.friends}</td><td>${ago(p.lastSeen)}</td><td>${p.banned?`<button class="btn" data-a="unban" data-id="${p.id}">Unban</button>`:`<button class="btn bad" data-a="ban" data-id="${p.id}">Ban</button>`} ${p.online?`<button class="btn" data-a="kick" data-id="${p.id}">Kick</button>`:''}</td></tr>`).join('')}</table></div>`;$('#sq').onclick=()=>{window._q=$('#q').value;Players()};$('#main').onclick=async e=>{const a=e.target.dataset.a;if(!a)return;if(a==='ban'){const r=prompt('Ban reason?','Violation of rules');if(r===null)return;await api('ban',{id:e.target.dataset.id,reason:r})}else await api(a,{id:e.target.dataset.id});Players()}}
+async function Rooms(){const l=await api('rooms');$('#main').innerHTML=`<div class="tbl"><table><tr><th>Code</th><th>Owner</th><th>Type</th><th>State</th><th>Members</th><th></th></tr>${l.map(r=>`<tr><td><b>${r.code}</b></td><td>${esc(r.owner)}</td><td>${r.public?'Public':'Private'}</td><td>${r.state}</td><td>${r.members.map(m=>esc(m.name)+(m.connected?'':' (offline)')).join(', ')}</td><td><button class="btn bad" data-c="${r.code}">Close</button></td></tr>`).join('')||'<tr><td colspan=6>No active rooms</td></tr>'}</table></div>`;$('#main').onclick=async e=>{if(e.target.dataset.c&&confirm('Close room '+e.target.dataset.c+'?')){await api('rooms/close',{code:e.target.dataset.c});Rooms()}}}
+async function Reports(){const l=await api('reports');$('#main').innerHTML=`<div class="tbl"><table><tr><th>When</th><th>From</th><th>Reported</th><th>Reason</th><th>Context</th><th>Status</th><th></th></tr>${l.map(r=>`<tr><td>${ago(r.at)}</td><td>${esc(r.fromName)}</td><td>${esc(r.targetName)} <small>(${r.target})</small></td><td>${esc(r.reason)}</td><td><small>${(r.ctx||[]).map(m=>esc(m.text)).join('<br>')}</small></td><td>${r.status}</td><td>${r.status==='open'?`<button class="btn bad" data-a="ban" data-id="${r.id}">Ban</button> <button class="btn" data-a="dismiss" data-id="${r.id}">Dismiss</button> <button class="btn" data-a="done" data-id="${r.id}">Resolved</button>`:''}</td></tr>`).join('')||'<tr><td colspan=7>No reports</td></tr>'}</table></div>`;$('#main').onclick=async e=>{const a=e.target.dataset.a;if(!a)return;await api('reports/resolve',{id:e.target.dataset.id,action:a});Reports()}}
+api('status').then(()=>{$('#login').hidden=true;start()}).catch(()=>showLogin());
+</script></body></html>
